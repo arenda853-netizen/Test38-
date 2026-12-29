@@ -19,7 +19,7 @@ function pageDev(){
     </div>
     ${GAMES.map(g=>`<div style="display:flex;align-items:center;gap:14px;padding:12px 0;border-bottom:1px solid #ffffff10;cursor:pointer;" onclick="devDraft=null;navigate('/dev/game/${g.id}')">
       ${gameIcon(g,50)}
-      <div style="flex:1;min-width:0;"><div class="h3" style="font-size:14.5px;">${esc(g.name)}</div><div class="faint" style="font-size:12px;margin-top:2px;">${esc(gameTags(g))||'без описания'}${g.img?' · своя аватарка':''}</div></div>
+      <div style="flex:1;min-width:0;"><div class="h3" style="font-size:14.5px;">${esc(g.name)}</div><div class="faint" style="font-size:12px;margin-top:2px;">${esc(gameTags(g))||'без описания'}${g.img && g.img!==gameImgFile(g.name)?' · своя аватарка':''}</div></div>
       ${icon('chev',16,'var(--text-faint)')}
     </div>`).join('')}
   </div>`;
@@ -77,7 +77,7 @@ function pageDevAvatars(){
     ${GAMES.map(g=>`<div style="display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid #ffffff10;cursor:pointer;" onclick="devDraft=null;navigate('/dev/game/${g.id}')">
       ${gameIcon(g,36)}
       <div style="flex:1;min-width:0;"><div class="h3" style="font-size:13.5px;">${esc(g.name)}</div></div>
-      <div class="faint" style="font-size:11.5px;">${g.img?'есть фото':'нет'}</div>
+      <div class="faint" style="font-size:11.5px;">${g.img && g.img!==gameImgFile(g.name)?'загружено':'из папки img/games'}</div>
     </div>`).join('')}
   </div>`;
 }

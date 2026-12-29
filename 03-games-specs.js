@@ -83,7 +83,13 @@ function renderGamesList(){
     </div>`;
   }).join('') + (list.length>gamesLimit ? `<button class="btn btn-ghost btn-block" style="margin-top:14px;" onclick="gamesMore()">Показать ещё (${list.length-gamesLimit})</button>` : '');
 }
-const GAMES_DEFAULT = GAMES.map(g=>Object.assign({}, g));
+/* аватарка по названию: папка img/games/, имя файла = название без : / \ * ? " < > | и .png
+   (например «Call of Duty: Warzone» → img/games/Call of Duty Warzone.png) */
+function gameImgFile(name){
+  const base = String(name||'').replace(/[\\/:*?"<>|]/g,'').replace(/\s+/g,' ').trim();
+  return 'img/games/' + encodeURIComponent(base).replace(/'/g,'%27') + '.png';
+}
+const GAMES_DEFAULT = GAMES.map(g=>Object.assign({}, g, {img: g.img || gameImgFile(g.name)}));
 function applyGameEdits(){
   const edits = (state && state.gameEdits) || {};
   const custom = (state && state.customGames) || [];
