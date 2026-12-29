@@ -12,7 +12,10 @@ function pageDev(){
   <div class="page">
     <div class="row between" style="margin-bottom:12px;">
       <div class="section-title" style="margin:0;">Игры (${GAMES.length})</div>
-      <button class="btn btn-primary btn-sm" onclick="devDraft=null;navigate('/dev/new')">${icon('plus',14,'#fff')} Добавить игру</button>
+      <div class="row gap8">
+        <button class="btn btn-ghost btn-sm" onclick="navigate('/dev/avatars')">Аватарки</button>
+        <button class="btn btn-primary btn-sm" onclick="devDraft=null;navigate('/dev/new')">${icon('plus',14,'#fff')} Добавить игру</button>
+      </div>
     </div>
     ${GAMES.map(g=>`<div style="display:flex;align-items:center;gap:14px;padding:12px 0;border-bottom:1px solid #ffffff10;cursor:pointer;" onclick="devDraft=null;navigate('/dev/game/${g.id}')">
       ${gameIcon(g,50)}
@@ -55,13 +58,75 @@ function pageDevGame(kind, id){
     ${custom ? `<button class="btn btn-danger btn-block" style="margin-top:8px;" onclick="devDeleteGame('${esc(id)}')">Удалить игру</button>` : ''}
   </div>`;
 }
+/* --- раздел «Аватарки игр и приложений»: массовая загрузка по названию файла --- */
+const AVATAR_SIZE = 160, AVATAR_QUALITY = 0.78;
+function avNorm(s){ return String(s||'').toLowerCase().replace(/[^a-z0-9а-яё]+/g,''); }
+let devAvatarReport = null;
+function pageDevAvatars(){
+  if(!devAllowed()) return adminGuard('Режим разработчика');
+  const rep = devAvatarReport;
+  return `${topbar({title:'Аватарки игр и приложений', back:true, solid:true})}
+  <div class="page">
+    <div class="muted" style="font-size:13px;line-height:1.5;margin-bottom:12px;">Выберите сразу много картинок. Название файла должно совпадать с названием игры: регистр букв и знаки препинания не важны. Например, <b>League of Legends.png</b> или <b>Call of Duty Warzone.jpg</b>. Файлы, которым не нашлась игра, будут перечислены ниже.</div>
+    <label class="btn btn-primary btn-block" style="cursor:pointer;margin-bottom:12px;">Выбрать файлы<input type="file" accept="image/*" multiple style="display:none;" onchange="devAvatarPick(event)"></label>
+    ${rep ? `<div class="card" style="padding:12px;margin-bottom:14px;font-size:13px;line-height:1.5;">
+      <div><b>Загружено:</b> ${rep.ok}</div>
+      ${rep.bad.length ? `<div style="margin-top:6px;"><b>Не найдена игра для:</b> ${rep.bad.map(esc).join(', ')}</div>` : ''}
+    </div>` : ''}
+    <div class="section-title" style="margin-bottom:8px;">Все позиции (${GAMES.length})</div>
+    ${GAMES.map(g=>`<div style="display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid #ffffff10;cursor:pointer;" onclick="devDraft=null;navigate('/dev/game/${g.id}')">
+      ${gameIcon(g,36)}
+      <div style="flex:1;min-width:0;"><div class="h3" style="font-size:13.5px;">${esc(g.name)}</div></div>
+      <div class="faint" style="font-size:11.5px;">${g.img?'есть фото':'нет'}</div>
+    </div>`).join('')}
+  </div>`;
+}
+async function devAvatarPick(e){
+  if(!devAllowed()) return;
+  const files = Array.from(e.target.files||[]); e.target.value = '';
+  if(!files.length) return;
+  const byKey = new Map();
+  GAMES.forEach(g=>{ const k=avNorm(g.name); if(k && !byKey.has(k)) byKey.set(k, g.id); });
+  GAMES.forEach(g=>{ const k=avNorm(g.id); if(k && !byKey.has(k)) byKey.set(k, g.id); });
+  const matched = {}, bad = [];
+  for(const f of files){
+    const stem = f.name.replace(/\.[^.]+$/,'');
+    const id = byKey.get(avNorm(stem));
+    if(!id){ bad.push(stem); continue; }
+    try{ matched[id] = await compressImage(f, AVATAR_SIZE, AVATAR_QUALITY); }
+    catch(err){ bad.push(stem+' (не открылся)'); }
+  }
+  const ids = Object.keys(matched);
+  devAvatarReport = { ok: ids.length, bad };
+  if(!ids.length){ toast('Ни одного совпадения с названием игры','error'); onRoute(); return; }
+  devApplyAvatars(matched);
+}
+function devApplyAvatars(map){
+  if(typeof ADMIN_CRED === 'undefined' || !ADMIN_CRED){ devNeedSecret(()=>devApplyAvatars(map)); return; }
+  const ids = Object.keys(map);
+  ids.forEach(id=>{
+    const isCustom = (state.customGames||[]).some(g=>g.id===id);
+    if(isCustom){
+      state.customGames = state.customGames.map(g=>g.id===id ? Object.assign({}, g, {img:map[id]}) : g);
+    } else {
+      if(!state.gameEdits) state.gameEdits = {};
+      state.gameEdits[id] = Object.assign({}, state.gameEdits[id]||{}, {img:map[id]});
+    }
+  });
+  logOp('Аватарки игр', ids.length+' шт.', 'dev');
+  applyGameEdits(); saveState();
+  toast('Аватарки сохранены: '+ids.length, 'success');
+  onRoute();
+}
 function devUploadAvatar(e){
   const file = e.target.files[0]; if(!file || !devDraft) return;
   compressImage(file, 256, 0.82).then(url=>{ devDraft.img = url; onRoute(); }).catch(()=>toast('Не удалось обработать фото','error'));
 }
 /* каталог уходит на сервер только при активном входе админа с паролем (ADMIN_CRED);
    после перезагрузки пароль нужно ввести заново, иначе правка не попадёт на другие устройства */
-function devNeedSecret(){
+let devAfterSecret = null;
+function devNeedSecret(afterFn){
+  devAfterSecret = afterFn || null;
   openModal(`<div class="h2" style="margin-bottom:6px;">Подтвердите пароль админа</div>
   <div class="muted" style="font-size:13px;margin-bottom:12px;line-height:1.5;">Без пароля изменение игры сохранится только на этом устройстве и не будет видно другим.</div>
   <input class="input" id="devSecNick" value="${(state && state.authed && state.accKey) ? state.accKey : ''}" placeholder="Ник аккаунта" autocomplete="username" style="margin-bottom:8px;">
@@ -82,7 +147,8 @@ async function devCheckSecret(){
   if(!res || !res.ok){ toast('Неверный ник или пароль','error'); return; }
   ADMIN_CRED = { nick: n, pass: pw };
   closeModal();
-  devSaveGame();
+  const next = devAfterSecret || devSaveGame; devAfterSecret = null;
+  next();
 }
 function devSaveGame(){
   if(!devAllowed() || !devDraft) return;

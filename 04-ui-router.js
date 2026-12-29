@@ -120,6 +120,7 @@ function onRoute(){
   else if(path === '/catalog') html = pageCatalog(params);
   else if(path === '/games') html = pageGames();
   else if(path === '/dev') html = pageDev();
+  else if(path === '/dev/avatars') html = pageDevAvatars();
   else if(path.startsWith('/dev/')) html = pageDevGame(path.split('/')[2], path.split('/')[3]);
   else if(path.startsWith('/item/')) html = pageItem(path.split('/')[2]);
   else if(path.startsWith('/seller/') && path.endsWith('/listings')) html = pageSellerListings(path.split('/')[2]);
